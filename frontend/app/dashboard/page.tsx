@@ -507,6 +507,8 @@ export default function Dashboard() {
   const [tx, setTx] = useState<Transaction[]>([]);
   const [low, setLow] = useState<Item[]>([]);
   const [analytics, setAnalytics] = useState<Analytics>({});
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
   const [newItem, setNewItem] = useState<NewItem>({
     sku: "",
     name: "",
@@ -518,20 +520,50 @@ export default function Dashboard() {
   });
 
   useEffect(() => {
-    // check auth first via backend cookie JWT; redirect to /login if not authenticated
+    // Security flow:
+    // 1) Require that the login page set a sessionStorage flag "auth_via_login" when navigating here.
+    //    If that flag is absent, treat as direct/unauthorized access and show ACCESS DENIED.
+    // 2) If the flag exists, verify the server-side JWT by calling /auth/me. If invalid, redirect to /login.
+    // 3) On success, clear the sessionStorage flag (so direct reloads without a fresh login are denied)
     async function init() {
       try {
-        const r = await fetch("http://localhost:4000/auth/me", { credentials: "include" });
+        const passed = (() => {
+          try {
+            return sessionStorage.getItem("auth_via_login") === "1";
+          } catch (e) {
+            return false;
+          }
+        })();
+        if (!passed) {
+          setAccessDenied(true);
+          setAuthChecking(false);
+          return;
+        }
+
+        const r = await fetch("http://localhost:4000/auth/me", {
+          credentials: "include",
+        });
         if (!r.ok) {
+          // server-side auth failed; redirect to login
           router.push("/login");
           return;
         }
+
+        // authorized: clear the short-lived flag to avoid reuse
+        try {
+          sessionStorage.removeItem("auth_via_login");
+        } catch (e) {
+          // ignore
+        }
+
         await loadAll();
+        setAuthChecking(false);
       } catch (err) {
         router.push("/login");
       }
     }
     init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function loadAll() {
@@ -620,13 +652,33 @@ export default function Dashboard() {
     forecastData && forecastData.values && forecastData.values.length >= 3
       ? forecastData.values[forecastData.values.length - 3]
       : null;
+  if (authChecking) {
+    return (
+      <div className="p-6 bg-slate-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-sky-700 font-semibold">Checking authentication...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (accessDenied) {
+    return (
+      <div className="p-6 bg-slate-50 min-h-screen flex items-center justify-center">
+        <div className="text-center bg-white p-8 rounded shadow">
+          <h1 className="text-3xl font-bold text-red-700">ACCESS DENIED</h1>
+          <p className="mt-2 text-slate-600">You must login through the login page to access this dashboard.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 bg-slate-50 min-h-screen">
       <div className="max-w-7xl mx-auto">
         <header className="mb-6">
           <h1 className="text-3xl font-extrabold text-sky-800">
-            FastFood Inventory Dashboard
+            Christian's FoodHub Inventory Dashboard
           </h1>
           <p className="text-slate-600 mt-1">
             Overview of stock levels, recent transactions and a short-term sales

@@ -27,7 +27,15 @@ export default function LoginPage() {
       body: JSON.stringify({ username, password, captcha, captchaExpected }),
     });
     const j = await res.json();
-    if (res.ok) location.href = "/dashboard";
+    if (res.ok) {
+      // mark that the user logged in through the login page
+      try {
+        sessionStorage.setItem("auth_via_login", "1");
+      } catch (e) {
+        // ignore sessionStorage errors
+      }
+      location.href = "/dashboard";
+    }
     else setMsg(j.error || "Login failed");
   }
 
