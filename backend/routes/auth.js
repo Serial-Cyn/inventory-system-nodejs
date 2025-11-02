@@ -38,4 +38,16 @@ authRouter.post("/logout", (req, res) => {
   res.json({ message: "logged out" });
 });
 
+// simple endpoint to verify current user from cookie JWT
+authRouter.get('/me', (req, res) => {
+  const token = req.cookies && req.cookies.token;
+  if (!token) return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    return res.json({ user: payload });
+  } catch (err) {
+    return res.status(401).json({ error: 'Invalid token' });
+  }
+});
+
 module.exports.authRouter = authRouter;

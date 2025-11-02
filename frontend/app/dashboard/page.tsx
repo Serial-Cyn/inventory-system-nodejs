@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Line } from "react-chartjs-2";
 import { Chart, registerables } from "chart.js";
 Chart.register(...registerables);
@@ -314,10 +315,20 @@ function RecordSaleForm({ items, onRecord }: { items: Item[]; onRecord: (sale: T
     <form onSubmit={onSubmit} className="space-y-2">
       <label className="block text-sm">Product name</label>
       <input
-        className="w-full border rounded px-2 py-1"
+        className="w-full border rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-sky-300 mt-1"
+        list="record-product-names"
         value={name}
         onChange={(e) => setName(e.target.value)}
+        placeholder="Select or type product name"
+        aria-label="Product name (choose existing)"
       />
+      <datalist id="record-product-names">
+        {items.map((it) => (
+          <option value={it.name} key={it._id}>
+            {it.name}
+          </option>
+        ))}
+      </datalist>
 
       <label className="block text-sm">SKU (optional)</label>
       <input
@@ -491,6 +502,7 @@ function ExpenseForm({
 }
 
 export default function Dashboard() {
+  const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const [tx, setTx] = useState<Transaction[]>([]);
   const [low, setLow] = useState<Item[]>([]);
@@ -506,7 +518,20 @@ export default function Dashboard() {
   });
 
   useEffect(() => {
-    loadAll();
+    // check auth first via backend cookie JWT; redirect to /login if not authenticated
+    async function init() {
+      try {
+        const r = await fetch("http://localhost:4000/auth/me", { credentials: "include" });
+        if (!r.ok) {
+          router.push("/login");
+          return;
+        }
+        await loadAll();
+      } catch (err) {
+        router.push("/login");
+      }
+    }
+    init();
   }, []);
 
   async function loadAll() {
